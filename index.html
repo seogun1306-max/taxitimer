@@ -1976,12 +1976,12 @@
         function renderHistoryView() {
             const savedSeconds = studyLogs.reduce((acc, log) => acc + log.seconds, 0);
             const savedScore = studyLogs.reduce((acc, log) => acc + log.score, 0);
-            const totalSeconds = savedSeconds + elapsedSeconds;
-            const totalScore = savedScore + Math.floor(elapsedSeconds / 30) * 100;
+            // 누적 집중 시간과 점수는 '지불'로 저장된 기록만 표시합니다.
+            // 현재 진행 중인 세션(elapsedSeconds)은 누적 통계에 포함하지 않습니다.
             const completedTasks = tasks.filter(t => t.completed);
 
-            historyTotalTime.textContent = formatTime(totalSeconds);
-            historyTotalScore.textContent = `${totalScore.toLocaleString('ko-KR')}점`;
+            historyTotalTime.textContent = formatTime(savedSeconds);
+            historyTotalScore.textContent = `${savedScore.toLocaleString('ko-KR')}점`;
             historyCompletedTasks.textContent = `${completedTasks.length}개`;
 
             studyLogList.innerHTML = '';
