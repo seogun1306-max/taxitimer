@@ -3072,7 +3072,7 @@
         function loadCurrentAppVersion() {
             try {
                 const savedVersion = localStorage.getItem(APP_VERSION_STORAGE_KEY);
-                if (savedVersion && /^v?\\d+(?:\\.\\d+){1,3}(?:[-+][a-zA-Z0-9.-]+)?$/.test(savedVersion)) {
+                if (savedVersion && /^v?\d+(?:\.\d+){1,3}(?:[-+][a-zA-Z0-9.-]+)?$/.test(savedVersion)) {
                     CURRENT_APP_VERSION = savedVersion.startsWith('v') ? savedVersion : `v${savedVersion}`;
                 }
             } catch (error) {
@@ -3088,7 +3088,7 @@
                 return;
             }
             let nextVersion = (input?.value || '').trim();
-            if (!/^v?\\d+(?:\\.\\d+){1,3}(?:[-+][a-zA-Z0-9.-]+)?$/.test(nextVersion)) {
+            if (!/^v?\d+(?:\.\d+){1,3}(?:[-+][a-zA-Z0-9.-]+)?$/.test(nextVersion)) {
                 if (message) message.textContent = '버전을 2.2.2 또는 v2.2.2 형식으로 입력해 주세요.';
                 return;
             }
