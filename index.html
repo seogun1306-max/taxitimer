@@ -3,19 +3,12 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
-    <!-- 브라우저 탭·모바일 홈 화면 아이콘: 파일명을 버전별로 바꿔 이전 캐시를 피합니다. -->
     <meta name="application-name" content="택시타이머">
     <meta name="theme-color" content="#0f172a">
     <meta name="mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-title" content="택시타이머">
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-    <link rel="icon" type="image/svg+xml" href="./taxi-favicon-v2.0.8.svg">
-    <link rel="icon" type="image/png" sizes="16x16" href="./taxi-favicon-16-v2.0.8.png">
-    <link rel="icon" type="image/png" sizes="32x32" href="./taxi-favicon-32-v2.0.8.png">
-    <link rel="shortcut icon" href="./taxi-favicon-v2.0.8.ico">
-    <link rel="apple-touch-icon" sizes="180x180" href="./taxi-apple-touch-v2.0.8.png">
-    <link rel="manifest" href="./manifest-v2.0.8.webmanifest">
     <title>🚖택시타이머🚕</title>
     <!-- Tailwind CSS 불러오기 -->
     <script src="https://cdn.tailwindcss.com"></script>
@@ -266,7 +259,7 @@
             <div class="app-loading-track" aria-label="로딩 진행 중">
                 <div class="app-loading-fill"></div>
             </div>
-            <p class="mt-4 text-[11px] text-slate-500 font-mono">v2.0.8</p>
+            <p class="mt-4 text-[11px] text-slate-500 font-mono">v2.2.1</p>
         </div>
     </div>
 
@@ -279,7 +272,7 @@
                     <h2 id="patch-notes-title" class="mt-1 text-xl font-black text-white">🚕 택시타이머 패치노트</h2>
                     <p class="mt-1 text-xs text-slate-400">새로운 기능과 지금까지의 업데이트 내역</p>
                 </div>
-                <span id="patch-notes-current-version" class="shrink-0 rounded-lg border border-taxi-500/30 bg-taxi-500/10 px-2.5 py-1 text-xs font-bold text-taxi-400">v2.0.8</span>
+                <span id="patch-notes-current-version" class="shrink-0 rounded-lg border border-taxi-500/30 bg-taxi-500/10 px-2.5 py-1 text-xs font-bold text-taxi-400">v2.2.1</span>
             </div>
             <div id="patch-notes-list" class="min-h-0 flex-1 overflow-y-auto px-5 py-4">
                 <!-- PATCH_NOTES 배열을 JavaScript가 버전별로 표시합니다. -->
@@ -291,6 +284,22 @@
         </div>
     </div>
 
+
+    <!-- 패치노트 관리자 관리번호 확인 -->
+    <div id="admin-pin-modal" class="fixed inset-0 z-[9990] hidden items-center justify-center bg-black/75 backdrop-blur-sm p-4" role="dialog" aria-modal="true" aria-labelledby="admin-pin-title">
+        <form id="admin-pin-form" class="w-full max-w-sm rounded-2xl border border-slate-700 bg-navy-900 p-5 shadow-2xl space-y-4">
+            <div>
+                <h2 id="admin-pin-title" class="text-lg font-black text-white">🔐 관리자 확인</h2>
+                <p class="mt-1 text-xs text-slate-400">관리번호를 입력해 패치노트 편집 기능을 열어 주세요.</p>
+            </div>
+            <input id="admin-pin-input" type="password" inputmode="text" autocomplete="off" maxlength="32" placeholder="관리번호 입력" required class="w-full rounded-xl border border-slate-700 bg-navy-950 px-4 py-3 text-base text-white outline-none focus:border-taxi-500">
+            <p id="admin-pin-message" class="min-h-4 text-xs text-rose-300" role="status"></p>
+            <div class="flex gap-2">
+                <button id="btn-admin-pin-cancel" type="button" class="flex-1 rounded-xl bg-slate-800 px-4 py-3 text-sm font-bold text-slate-200">취소</button>
+                <button type="submit" class="flex-1 rounded-xl bg-taxi-500 px-4 py-3 text-sm font-bold text-white">확인</button>
+            </div>
+        </form>
+    </div>
 
     <!-- 상단 고정 헤더 & 미니 타이머 바 -->
     <header class="sticky top-0 z-50 bg-navy-900/95 backdrop-blur-md border-b border-slate-800 shadow-lg">
@@ -598,6 +607,55 @@
 
         <!-- [화면 3] 설정 화면 -->
         <div id="view-settings" class="hidden space-y-6 tab-panel-animate">
+            <!-- 관리번호를 입력하면 이 브라우저에서 패치노트 편집 기능을 열 수 있습니다. -->
+            <section id="admin-patch-notes-access" class="bg-navy-900 border border-taxi-500/30 rounded-2xl p-5 shadow-lg space-y-3">
+                <div>
+                    <h2 class="font-bold text-base text-white">🔐 패치노트 관리자</h2>
+                    <p class="mt-1 text-xs text-slate-400">관리번호를 입력하면 패치노트를 추가·수정·삭제할 수 있습니다.</p>
+                </div>
+                <div class="flex flex-wrap items-center gap-2">
+                    <button id="btn-open-admin-pin" type="button" class="rounded-xl bg-taxi-500 px-4 py-3 text-sm font-bold text-white hover:bg-taxi-600">관리번호 입력</button>
+                    <span id="admin-unlock-status" class="text-xs text-slate-500">잠금 상태</span>
+                </div>
+            </section>
+
+            <!-- 편집 도구는 관리번호 확인 후에만 표시합니다. -->
+
+            <section id="admin-patch-notes-section" class="hidden bg-navy-900 border border-taxi-500/40 rounded-2xl p-5 sm:p-6 shadow-lg space-y-4">
+                <div class="flex items-start justify-between gap-3 border-b border-slate-800 pb-3">
+                    <div>
+                        <h2 class="font-bold text-lg text-white">🛠️ 관리자 패치노트 관리</h2>
+                        <p class="mt-1 text-xs text-slate-400">관리번호를 확인한 뒤 이 브라우저에서 패치노트를 편집할 수 있습니다.</p>
+                    </div>
+                    <button id="btn-admin-lock-again" type="button" class="shrink-0 rounded-lg border border-slate-700 bg-slate-800 px-3 py-2 text-xs font-bold text-slate-200">잠금</button>
+                </div>
+                <form id="admin-patch-note-form" class="space-y-3">
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                        <div class="space-y-1">
+                            <label for="admin-patch-version" class="text-xs font-bold text-slate-300">버전</label>
+                            <input id="admin-patch-version" required maxlength="20" placeholder="v2.2.1" class="w-full rounded-xl border border-slate-700 bg-navy-950 px-3 py-3 text-sm text-white outline-none focus:border-taxi-500">
+                        </div>
+                        <div class="space-y-1">
+                            <label for="admin-patch-title" class="text-xs font-bold text-slate-300">업데이트 제목</label>
+                            <input id="admin-patch-title" required maxlength="100" placeholder="회원가입 및 관리자 기능 추가" class="w-full rounded-xl border border-slate-700 bg-navy-950 px-3 py-3 text-sm text-white outline-none focus:border-taxi-500">
+                        </div>
+                    </div>
+                    <div class="space-y-1">
+                        <label for="admin-patch-changes" class="text-xs font-bold text-slate-300">변경 내용 (한 줄에 하나씩)</label>
+                        <textarea id="admin-patch-changes" required rows="4" placeholder="회원가입과 로그인을 지원합니다.&#10;관리자만 패치노트를 수정할 수 있습니다." class="w-full resize-y rounded-xl border border-slate-700 bg-navy-950 px-3 py-3 text-sm text-white outline-none focus:border-taxi-500"></textarea>
+                    </div>
+                    <p id="admin-patch-message" class="min-h-4 text-xs text-slate-400" role="status"></p>
+                    <div class="flex flex-wrap gap-2">
+                        <button id="admin-patch-save" type="submit" class="rounded-xl bg-taxi-500 px-4 py-3 text-sm font-bold text-white hover:bg-taxi-600">패치노트 저장</button>
+                        <button id="admin-patch-cancel" type="button" class="hidden rounded-xl bg-slate-800 px-4 py-3 text-sm font-bold text-slate-200 hover:bg-slate-700">수정 취소</button>
+                    </div>
+                </form>
+                <div class="border-t border-slate-800 pt-3">
+                    <h3 class="mb-2 text-sm font-bold text-white">등록된 패치노트</h3>
+                    <ul id="admin-patch-note-list" class="space-y-2"></ul>
+                </div>
+            </section>
+
             <!-- 설정에서 언제든 다시 열 수 있는 업데이트 내역 -->
             <section class="bg-navy-900 border border-slate-800 rounded-2xl p-5 shadow-lg flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
                 <div class="flex items-center gap-3 min-w-0">
@@ -608,7 +666,7 @@
                     </div>
                 </div>
                 <button id="btn-open-patch-notes-settings" type="button" class="shrink-0 bg-taxi-500 hover:bg-taxi-600 active:scale-95 text-white font-bold px-4 py-3 rounded-xl text-sm transition-all">
-                    📋 패치노트 보기 · v2.0.8
+                    📋 패치노트 보기 · v2.2.1
                 </button>
             </section>
             <section class="bg-navy-900 border border-slate-800 rounded-2xl p-5 sm:p-6 shadow-lg space-y-5">
@@ -724,7 +782,7 @@
     <footer class="bg-navy-900 border-t border-slate-800 py-5 px-4 mt-8">
         <div class="max-w-3xl mx-auto text-center space-y-1.5 text-xs text-slate-400">
             <p class="font-medium text-slate-300">🛡️ 안심하고 사용하는 집중 도우미 · 택시 타이머</p>
-            <p>본 웹앱은 서버 전송 없이 사용자 기기의 브라우저(로컬 저장소)에만 학습 목록과 시간을 안전하게 보관하며, 개인정보를 수집하지 않습니다.</p>
+            <p>공부 목록·타이머·플레이리스트와 패치노트는 현재 기기의 브라우저 로컬 저장소에 보관됩니다.</p>
         </div>
     </footer>
 
@@ -1741,11 +1799,15 @@
             // 미완료 상태의 유효한 공부 목적지가 선택되어 있는지 확인
             const validSelectedTask = tasks.find(t => t.id === selectedTaskId && !t.completed);
             if (!validSelectedTask) {
+                // 모바일 Safari에서 입력창 포커스가 남아 키보드와 안내창이 겹치는 현상을 방지합니다.
+                if (document.activeElement && typeof document.activeElement.blur === 'function') {
+                    document.activeElement.blur();
+                }
+                taskInput.blur();
                 showModal(
                     '목적지 선택 필요 🚕',
                     '공부 목적지를 먼저 추가하고 선택해야 택시에 탑승(출발)할 수 있습니다!'
                 );
-                taskInput.focus();
                 return;
             }
 
@@ -2991,135 +3053,11 @@
         // version: 버전, title: 업데이트 제목, changes: 변경 사항 배열
         // -----------------------------------------------------------------
         const PATCH_NOTES_STORAGE_KEY = 'taxi_timer_patch_notes_hidden_date_v1';
-        const CURRENT_APP_VERSION = 'v2.0.8';
-        const PATCH_NOTES = [
-            {
-                version: 'v2.0.8',
-                title: '웹 아이콘 갱신 및 모바일 확대 방지',
-                changes: [
-                    '브라우저 탭, Android 홈 화면, iPhone 홈 화면 아이콘 경로를 새 파일명으로 교체해 이전 아이콘 캐시가 남는 문제를 줄였습니다.',
-                    '모바일 두 손가락 확대와 더블탭 확대를 제한하면서 한 손가락 스크롤은 유지합니다.'
-                ]
-            },
-            {
-                version: 'v2.0.7',
-                title: '설정에서 여는 패치노트 버튼 정리',
-                changes: [
-                    '설정 화면에서 직접 여는 패치노트에는 확인 버튼만 표시합니다.',
-                    '오늘 하루 표시 안하기 기능은 앱 시작 시 자동으로 표시되는 패치노트에서만 사용할 수 있습니다.'
-                ]
-            },
-            {
-                version: 'v2.0.6',
-                title: '홈 화면 바로가기 택시 아이콘',
-                changes: [
-                    '브라우저 탭과 모바일 홈 화면 바로가기 아이콘을 🚖 택시 이미지로 변경했습니다.',
-                    'Android용 웹앱 매니페스트와 iPhone/iPad용 홈 화면 아이콘을 추가했습니다.'
-                ]
-            },
-            {
-                version: 'v2.0.5',
-                title: '설정에서 패치노트 다시 보기',
-                changes: [
-                    '설정 화면에서 패치노트를 언제든 다시 열 수 있습니다.',
-                    '초기 구성이나 단순한 화면 조정은 제외하고 주요 기능 추가와 개선 사항 위주로 업데이트 내역을 정리했습니다.'
-                ]
-            },
-            {
-                version: 'v2.0.4',
-                title: '플레이리스트 편집 상시 허용',
-                changes: [
-                    '탑승 전에도 플레이리스트를 만들고, 노래를 검색해 등록하거나 목록을 관리할 수 있습니다.',
-                    '실제 음악 재생은 기존 주행·쉬는시간 조건을 따릅니다.'
-                ]
-            },
-            {
-                version: 'v2.0.3',
-                title: '플레이리스트 등록 후 검색 결과 정리',
-                changes: [
-                    '음원을 등록하면 검색 입력창과 검색 결과 목록을 함께 비워 중복 선택을 방지합니다.'
-                ]
-            },
-            {
-                version: 'v2.0.2',
-                title: '모바일 포커스 이탈 시 자동 정차',
-                changes: [
-                    '모바일에서 앱이 백그라운드로 가거나 화면을 벗어나면 타이머가 자동으로 정차합니다.',
-                    '앱으로 돌아와도 자동 출발하지 않으며, 쉬는시간 중 이탈하면 남은 휴식 시간도 보존합니다.'
-                ]
-            },
-            {
-                version: 'v2.0.1',
-                title: '유튜브 초기 재생 및 반복 제어 개선',
-                changes: [
-                    '앱을 다시 열었을 때 이전 유튜브 음원이 자동으로 불러와 재생되는 동작을 막았습니다.',
-                    '반복 켜기·끄기를 변경해도 현재 재생 위치가 초기화되지 않도록 수정했습니다.'
-                ]
-            },
-            {
-                version: 'v2.0.0',
-                title: '시작 로딩 화면과 버전별 패치노트',
-                changes: [
-                    '앱 시작 시 택시타이머 로딩 화면을 표시하고, 로딩 후 업데이트 내역을 안내합니다.',
-                    '오늘 하루 패치노트 표시를 숨기는 설정을 추가했습니다.'
-                ]
-            },
-            {
-                version: 'v1.8.0',
-                title: '백색소음 반복 및 음원 종료 처리',
-                changes: [
-                    '백색소음이 끝나면 자동으로 다시 재생되도록 개선했습니다.',
-                    '반복하지 않는 음원이 끝나면 링크와 유튜브 재생 영역을 정리합니다.'
-                ]
-            },
-            {
-                version: 'v1.7.0',
-                title: '쉬는시간 음악 지원',
-                changes: [
-                    '자동 쉬는시간에도 음악이 끊기지 않고 계속 재생됩니다.',
-                    '쉬는시간 중에도 노래 검색과 음원 선택을 할 수 있습니다.'
-                ]
-            },
-            {
-                version: 'v1.6.0',
-                title: '노래 제목 검색 및 선택',
-                changes: [
-                    '유튜브 링크 대신 노래 제목이나 가수 이름으로 음원을 검색할 수 있습니다.',
-                    '검색 결과에서 영상을 선택해 바로 재생하거나 플레이리스트에 등록할 수 있습니다.'
-                ]
-            },
-            {
-                version: 'v1.5.0',
-                title: '모바일 화면 꺼짐 방지 보강',
-                changes: [
-                    '지원되는 모바일 브라우저에서 타이머 작동 중 화면 깨우기 기능을 사용합니다.'
-                ]
-            },
-            {
-                version: 'v1.4.0',
-                title: '플레이리스트 순차 및 전체 반복 재생',
-                changes: [
-                    '플레이리스트 곡을 등록된 순서대로 자동 재생합니다.',
-                    '전체 반복을 켜면 마지막 곡 다음에 첫 곡으로 돌아갑니다.'
-                ]
-            },
-            {
-                version: 'v1.3.0',
-                title: '플레이리스트 생성 및 음원 관리',
-                changes: [
-                    '설정에서 플레이리스트를 만들고 음원을 등록·삭제할 수 있습니다.',
-                    '등록된 음원을 선택해 재생할 수 있습니다.'
-                ]
-            },
-            {
-                version: 'v1.2.0',
-                title: '음원 반복 및 종료 동작 개선',
-                changes: [
-                    '개별 음원 반복 재생을 켜고 끌 수 있습니다.',
-                    '반복이 꺼진 음원이 끝나면 재생 상태와 입력 링크를 정리합니다.'
-                ]
-            }
-        ];
+        const CURRENT_APP_VERSION = 'v2.2.1';
+        const PATCH_NOTES_CONTENT_KEY = 'taxi_timer_patch_notes_content_v2';
+        let patchNotesAdminUnlocked = false;
+        let editingPatchNoteId = null;
+        let PATCH_NOTES = [];
 
         function getLocalDateStamp() {
             const now = new Date();
@@ -3136,26 +3074,30 @@
             list.replaceChildren();
             if (versionLabel) versionLabel.textContent = CURRENT_APP_VERSION;
 
+            if (!PATCH_NOTES.length) {
+                const empty = document.createElement('p');
+                empty.className = 'py-8 text-center text-sm text-slate-500';
+                empty.textContent = '아직 등록된 패치노트가 없습니다.';
+                list.append(empty);
+                return;
+            }
+
             PATCH_NOTES.forEach((note) => {
                 const article = document.createElement('article');
                 article.className = 'patch-note-version';
-
                 const heading = document.createElement('div');
                 heading.className = 'mb-2 flex flex-wrap items-center gap-2';
-
                 const version = document.createElement('span');
                 version.className = 'rounded-md bg-taxi-500/15 px-2 py-1 text-xs font-extrabold text-taxi-400';
                 version.textContent = note.version;
-
                 const title = document.createElement('h3');
                 title.className = 'text-sm font-bold text-white';
                 title.textContent = note.title;
                 heading.append(version, title);
                 article.append(heading);
-
                 const changes = document.createElement('ul');
                 changes.className = 'space-y-1.5 pl-1';
-                note.changes.forEach((change) => {
+                (note.changes || []).forEach((change) => {
                     const item = document.createElement('li');
                     item.className = 'flex gap-2 text-xs leading-relaxed text-slate-300';
                     const bullet = document.createElement('span');
@@ -3214,20 +3156,199 @@
             });
         }
 
-        // 앱 초기화가 끝난 뒤 로딩 화면을 닫고, 오늘 숨김 설정이 없으면 패치노트를 엽니다.
+        // 패치노트는 비어 있는 상태로 시작하며, 관리자가 저장한 내용은 이 브라우저에 보관합니다.
+        function loadSavedPatchNotes() {
+            try {
+                const raw = localStorage.getItem(PATCH_NOTES_CONTENT_KEY);
+                const parsed = raw ? JSON.parse(raw) : [];
+                PATCH_NOTES = Array.isArray(parsed) ? parsed.filter(note =>
+                    note && typeof note.version === 'string' &&
+                    typeof note.title === 'string' && Array.isArray(note.changes)
+                ) : [];
+            } catch (error) {
+                PATCH_NOTES = [];
+                console.warn('패치노트를 불러오지 못했습니다.', error);
+            }
+            renderPatchNotes();
+            renderAdminPatchNoteList();
+        }
+
+        function savePatchNotes() {
+            try {
+                localStorage.setItem(PATCH_NOTES_CONTENT_KEY, JSON.stringify(PATCH_NOTES));
+                renderPatchNotes();
+                renderAdminPatchNoteList();
+                return true;
+            } catch (error) {
+                console.warn('패치노트를 저장하지 못했습니다.', error);
+                return false;
+            }
+        }
+
+        function openAdminPinModal() {
+            const modal = document.getElementById('admin-pin-modal');
+            const input = document.getElementById('admin-pin-input');
+            document.getElementById('admin-pin-message').textContent = '';
+            input.value = '';
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+            window.setTimeout(() => input.focus(), 50);
+        }
+
+        function closeAdminPinModal() {
+            const modal = document.getElementById('admin-pin-modal');
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+        }
+
+        function setPatchNotesAdminUnlocked(unlocked) {
+            patchNotesAdminUnlocked = Boolean(unlocked);
+            document.getElementById('admin-patch-notes-section').classList.toggle('hidden', !patchNotesAdminUnlocked);
+            document.getElementById('admin-unlock-status').textContent = patchNotesAdminUnlocked ? '편집 잠금 해제됨' : '잠금 상태';
+            document.getElementById('btn-open-admin-pin').textContent = patchNotesAdminUnlocked ? '관리자 편집 열림' : '관리번호 입력';
+            if (!patchNotesAdminUnlocked) resetAdminPatchNoteForm();
+        }
+
+        async function verifyAdminPin(value) {
+            // HTTPS에서 SHA-256 해시를 사용해 입력값을 비교합니다.
+            if (!window.crypto?.subtle) {
+                throw new Error('보안 연결(HTTPS)에서 접속한 뒤 다시 시도해 주세요.');
+            }
+            const bytes = new TextEncoder().encode(value);
+            const digest = await window.crypto.subtle.digest('SHA-256', bytes);
+            const actual = Array.from(new Uint8Array(digest)).map(byte => byte.toString(16).padStart(2, '0')).join('');
+            return actual === 'a710be3b064e73b7aac767343695583c8abc34986b909d5b6d2f05f3285efa99';
+        }
+
+        document.getElementById('btn-open-admin-pin').addEventListener('click', openAdminPinModal);
+        document.getElementById('btn-admin-pin-cancel').addEventListener('click', closeAdminPinModal);
+        document.getElementById('btn-admin-lock-again').addEventListener('click', () => setPatchNotesAdminUnlocked(false));
+        document.getElementById('admin-pin-form').addEventListener('submit', async (event) => {
+            event.preventDefault();
+            const input = document.getElementById('admin-pin-input');
+            const message = document.getElementById('admin-pin-message');
+            try {
+                const valid = await verifyAdminPin(input.value);
+                if (!valid) {
+                    message.textContent = '관리번호가 올바르지 않습니다.';
+                    input.select();
+                    return;
+                }
+                closeAdminPinModal();
+                setPatchNotesAdminUnlocked(true);
+                document.getElementById('admin-patch-message').textContent = '관리자 편집 기능이 열렸습니다.';
+            } catch (error) {
+                message.textContent = error.message || '관리번호를 확인할 수 없습니다.';
+            }
+        });
+
+        function renderAdminPatchNoteList() {
+            const list = document.getElementById('admin-patch-note-list');
+            if (!list) return;
+            list.replaceChildren();
+            if (!patchNotesAdminUnlocked) return;
+
+            if (!PATCH_NOTES.length) {
+                const empty = document.createElement('li');
+                empty.className = 'rounded-xl border border-slate-800 bg-navy-950 p-3 text-xs text-slate-500';
+                empty.textContent = '등록된 패치노트가 없습니다.';
+                list.append(empty);
+                return;
+            }
+
+            PATCH_NOTES.forEach((note) => {
+                const li = document.createElement('li');
+                li.className = 'flex items-center gap-2 rounded-xl border border-slate-800 bg-navy-950 p-3';
+                const summary = document.createElement('div');
+                summary.className = 'min-w-0 flex-1';
+                const title = document.createElement('p');
+                title.className = 'truncate text-xs font-bold text-white';
+                title.textContent = `${note.version} · ${note.title}`;
+                summary.append(title);
+
+                const edit = document.createElement('button');
+                edit.type = 'button';
+                edit.textContent = '수정';
+                edit.className = 'rounded-lg bg-slate-800 px-3 py-2 text-xs font-bold text-slate-200';
+                edit.addEventListener('click', () => {
+                    if (!patchNotesAdminUnlocked) return;
+                    editingPatchNoteId = note.id;
+                    document.getElementById('admin-patch-version').value = note.version;
+                    document.getElementById('admin-patch-title').value = note.title;
+                    document.getElementById('admin-patch-changes').value = (note.changes || []).join('\n');
+                    document.getElementById('admin-patch-save').textContent = '수정 내용 저장';
+                    document.getElementById('admin-patch-cancel').classList.remove('hidden');
+                });
+
+                const remove = document.createElement('button');
+                remove.type = 'button';
+                remove.textContent = '삭제';
+                remove.className = 'rounded-lg border border-rose-500/30 bg-rose-500/10 px-3 py-2 text-xs font-bold text-rose-300';
+                remove.addEventListener('click', () => {
+                    if (!patchNotesAdminUnlocked || !window.confirm(`${note.version} 패치노트를 삭제할까요?`)) return;
+                    PATCH_NOTES = PATCH_NOTES.filter(item => item.id !== note.id);
+                    if (savePatchNotes()) {
+                        document.getElementById('admin-patch-message').textContent = '패치노트를 삭제했습니다.';
+                    }
+                });
+
+                li.append(summary, edit, remove);
+                list.append(li);
+            });
+        }
+
+        function resetAdminPatchNoteForm() {
+            editingPatchNoteId = null;
+            document.getElementById('admin-patch-note-form').reset();
+            document.getElementById('admin-patch-save').textContent = '패치노트 저장';
+            document.getElementById('admin-patch-cancel').classList.add('hidden');
+        }
+
+        document.getElementById('admin-patch-cancel').addEventListener('click', resetAdminPatchNoteForm);
+        document.getElementById('admin-patch-note-form').addEventListener('submit', (event) => {
+            event.preventDefault();
+            const message = document.getElementById('admin-patch-message');
+            if (!patchNotesAdminUnlocked) {
+                message.textContent = '관리번호 확인이 필요합니다.';
+                return;
+            }
+
+            const version = document.getElementById('admin-patch-version').value.trim();
+            const title = document.getElementById('admin-patch-title').value.trim();
+            const changes = document.getElementById('admin-patch-changes').value.split('\n').map(value => value.trim()).filter(Boolean);
+            if (!version || !title || changes.length === 0) {
+                message.textContent = '버전, 제목, 변경 내용을 모두 입력해 주세요.';
+                return;
+            }
+
+            const existingIndex = editingPatchNoteId
+                ? PATCH_NOTES.findIndex(note => note.id === editingPatchNoteId)
+                : -1;
+            if (existingIndex >= 0) {
+                PATCH_NOTES[existingIndex] = { ...PATCH_NOTES[existingIndex], version, title, changes };
+            } else {
+                PATCH_NOTES.unshift({
+                    id: (window.crypto?.randomUUID ? crypto.randomUUID() : `${Date.now()}-${Math.random().toString(16).slice(2)}`),
+                    version, title, changes
+                });
+            }
+
+            if (savePatchNotes()) {
+                resetAdminPatchNoteForm();
+                message.textContent = '패치노트를 이 브라우저에 저장했습니다.';
+            } else {
+                message.textContent = '저장하지 못했습니다. 브라우저 저장 공간을 확인해 주세요.';
+            }
+        });
+
+        // 이후 타이머/음악 기능을 수정해도 패치노트 데이터는 그대로 보존합니다.
         window.addEventListener('DOMContentLoaded', () => {
+            loadSavedPatchNotes();
             const loadingScreen = document.getElementById('app-loading-screen');
             window.setTimeout(() => {
                 if (loadingScreen) loadingScreen.classList.add('is-hidden');
-
-                let hiddenToday = false;
-                try {
-                    hiddenToday = localStorage.getItem(PATCH_NOTES_STORAGE_KEY) === getLocalDateStamp();
-                } catch (error) {
-                    hiddenToday = false;
-                }
-                if (!hiddenToday) openPatchNotes(false);
-            }, 1800);
+                showPatchNoteAtStartupOnce();
+            }, 900);
         });
     </script>
 
@@ -3247,5 +3368,8 @@
             });
         })();
     </script>
+
+
+
 </body>
 </html>
