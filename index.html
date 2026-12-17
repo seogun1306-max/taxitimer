@@ -3,6 +3,10 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <link rel="icon" href="./favicon.ico" sizes="any">
+    <link rel="icon" type="image/png" sizes="32x32" href="./favicon-32.png">
+    <link rel="apple-touch-icon" href="./apple-touch-icon.png">
+    <link rel="manifest" href="./site.webmanifest">
     <meta name="application-name" content="택시타이머">
     <meta name="theme-color" content="#0f172a">
     <meta name="mobile-web-app-capable" content="yes">
@@ -662,6 +666,11 @@
                 <div class="border-t border-slate-800 pt-3">
                     <h3 class="mb-2 text-sm font-bold text-white">등록된 패치노트</h3>
                     <ul id="admin-patch-note-list" class="space-y-2"></ul>
+                </div>
+                <div class="border-t border-slate-800 pt-4 space-y-2">
+                    <p class="text-xs leading-relaxed text-amber-200">패치노트는 공용 파일로 배포됩니다. 아래 버튼으로 <strong>patch-notes.json</strong>을 내보낸 뒤 GitHub 저장소 루트에 덮어써서 커밋해야 모든 사용자에게 반영됩니다.</p>
+                    <button id="btn-export-shared-patch-notes" type="button" class="w-full rounded-xl border border-emerald-500/30 bg-emerald-600/15 px-4 py-3 text-sm font-bold text-emerald-300 hover:bg-emerald-600/25">🌐 공유용 patch-notes.json 내보내기</button>
+                    <p id="shared-patch-export-message" class="min-h-4 text-xs text-slate-400" role="status"></p>
                 </div>
             </section>
 
@@ -3097,7 +3106,7 @@
             try {
                 localStorage.setItem(APP_VERSION_STORAGE_KEY, CURRENT_APP_VERSION);
                 renderPatchNotes();
-                if (message) message.textContent = `현재 표시 버전을 ${CURRENT_APP_VERSION}(으)로 저장했습니다.`;
+                if (message) message.textContent = `현재 버전을 ${CURRENT_APP_VERSION}(으)로 이 브라우저에 저장했습니다. 모두에게 적용하려면 공유용 JSON을 내보내세요.`;
             } catch (error) {
                 if (message) message.textContent = '버전을 저장하지 못했습니다. 브라우저 저장 공간을 확인해 주세요.';
             }
@@ -3206,33 +3215,107 @@
             });
         }
 
-        // 패치노트는 비어 있는 상태로 시작하며, 관리자가 저장한 내용은 이 브라우저에 보관합니다.
-        function loadSavedPatchNotes() {
+        // 공용 패치노트는 GitHub Pages 루트의 patch-notes.json에서 읽습니다.
+        // 브라우저 localStorage는 이전 버전의 개인별 임시 데이터를 복구하는 용도로만 사용합니다.
+        function validatePatchNoteList(value) {
+            if (!Array.isArray(value)) return [];
+            return value.filter(note =>
+                note && typeof note.version === 'string' &&
+                typeof note.title === 'string' && Array.isArray(note.changes)
+            ).map(note => ({
+                id: typeof note.id === 'string' ? note.id : `${Date.now()}-${Math.random().toString(16).slice(2)}`,
+                version: note.version,
+                title: note.title,
+                changes: note.changes.filter(change => typeof change === 'string')
+            }));
+        }
+
+        async function loadSavedPatchNotes() {
+            let localNotes = [];
             try {
                 const raw = localStorage.getItem(PATCH_NOTES_CONTENT_KEY);
-                const parsed = raw ? JSON.parse(raw) : [];
-                PATCH_NOTES = Array.isArray(parsed) ? parsed.filter(note =>
-                    note && typeof note.version === 'string' &&
-                    typeof note.title === 'string' && Array.isArray(note.changes)
-                ) : [];
+                localNotes = validatePatchNoteList(raw ? JSON.parse(raw) : []);
             } catch (error) {
-                PATCH_NOTES = [];
-                console.warn('패치노트를 불러오지 못했습니다.', error);
+                console.warn('이전 패치노트 임시 데이터를 읽지 못했습니다.', error);
             }
+
+            try {
+                const sharedUrl = new URL('./patch-notes.json', document.baseURI);
+                sharedUrl.searchParams.set('v', Date.now().toString());
+                const response = await fetch(sharedUrl.toString(), { cache: 'no-store' });
+                if (!response.ok) throw new Error(`공용 패치노트 응답 오류: ${response.status}`);
+                const data = await response.json();
+                const remoteNotes = validatePatchNoteList(Array.isArray(data) ? data : data.notes);
+                const hasPublishedFile = Boolean(data && !Array.isArray(data) && data.updatedAt);
+
+                // 최초 연결 시에는 이전 버전에서 이 관리자 브라우저에 저장했던 내용이 있으면
+                // 내보낼 수 있도록 임시로 보여줍니다. 공유 파일을 한 번 게시한 뒤에는 공용 파일이 항상 우선합니다.
+                if (hasPublishedFile || remoteNotes.length > 0 || localNotes.length === 0) {
+                    PATCH_NOTES = remoteNotes;
+                } else {
+                    PATCH_NOTES = localNotes;
+                }
+
+                if (data && !Array.isArray(data) && typeof data.version === 'string' &&
+                    /^v?\d+(?:\.\d+){1,3}(?:[-+][a-zA-Z0-9.-]+)?$/.test(data.version)) {
+                    CURRENT_APP_VERSION = data.version.startsWith('v') ? data.version : `v${data.version}`;
+                }
+            } catch (error) {
+                // 로컬 미리보기 또는 네트워크 실패 시 기존 브라우저 저장본을 사용합니다.
+                PATCH_NOTES = localNotes;
+                console.warn('공용 패치노트를 불러오지 못했습니다. 이전 브라우저 저장본을 사용합니다.', error);
+                const message = document.getElementById('admin-patch-message');
+                if (message) message.textContent = '공용 patch-notes.json을 불러오지 못했습니다. GitHub 저장소 루트에 파일이 있는지 확인해 주세요.';
+            }
+
             renderPatchNotes();
             renderAdminPatchNoteList();
         }
 
         function savePatchNotes() {
             try {
+                // 편집 결과는 먼저 이 브라우저에 임시 보관합니다. 전체 공개는 JSON 내보내기 후 GitHub에 반영해야 합니다.
                 localStorage.setItem(PATCH_NOTES_CONTENT_KEY, JSON.stringify(PATCH_NOTES));
                 renderPatchNotes();
                 renderAdminPatchNoteList();
                 return true;
             } catch (error) {
-                console.warn('패치노트를 저장하지 못했습니다.', error);
+                console.warn('패치노트 임시 저장 실패:', error);
                 return false;
             }
+        }
+
+        function exportSharedPatchNotes() {
+            const message = document.getElementById('shared-patch-export-message');
+            if (!patchNotesAdminUnlocked) {
+                if (message) message.textContent = '관리번호 확인이 필요합니다.';
+                return;
+            }
+            const payload = {
+                version: CURRENT_APP_VERSION,
+                notes: PATCH_NOTES.map(note => ({
+                    id: note.id,
+                    version: note.version,
+                    title: note.title,
+                    changes: [...(note.changes || [])]
+                })),
+                updatedAt: new Date().toISOString()
+            };
+            const blob = new Blob([JSON.stringify(payload, null, 2) + '\n'], { type: 'application/json;charset=utf-8' });
+            const url = URL.createObjectURL(blob);
+            const link = document.createElement('a');
+            link.href = url;
+            link.download = 'patch-notes.json';
+            document.body.append(link);
+            link.click();
+            link.remove();
+            URL.revokeObjectURL(url);
+            if (message) message.textContent = '공유용 파일을 내보냈습니다. GitHub 저장소 루트의 patch-notes.json을 교체하고 커밋해 주세요.';
+        }
+
+        const exportSharedPatchNotesButton = document.getElementById('btn-export-shared-patch-notes');
+        if (exportSharedPatchNotesButton) {
+            exportSharedPatchNotesButton.addEventListener('click', exportSharedPatchNotes);
         }
 
         function openAdminPinModal() {
@@ -3257,6 +3340,7 @@
             document.getElementById('admin-unlock-status').textContent = patchNotesAdminUnlocked ? '편집 잠금 해제됨' : '잠금 상태';
             document.getElementById('btn-open-admin-pin').textContent = patchNotesAdminUnlocked ? '관리자 편집 열림' : '관리번호 입력';
             if (!patchNotesAdminUnlocked) resetAdminPatchNoteForm();
+            else renderAdminPatchNoteList();
         }
 
         async function verifyAdminPin(value) {
@@ -3338,7 +3422,7 @@
                     if (!patchNotesAdminUnlocked || !window.confirm(`${note.version} 패치노트를 삭제할까요?`)) return;
                     PATCH_NOTES = PATCH_NOTES.filter(item => item.id !== note.id);
                     if (savePatchNotes()) {
-                        document.getElementById('admin-patch-message').textContent = '패치노트를 삭제했습니다.';
+                        document.getElementById('admin-patch-message').textContent = '이 브라우저 임시 목록에서 삭제했습니다. 공유하려면 JSON을 내보내 GitHub에 올려주세요.';
                     }
                 });
 
@@ -3390,16 +3474,26 @@
 
             if (savePatchNotes()) {
                 resetAdminPatchNoteForm();
-                message.textContent = '패치노트를 이 브라우저에 저장했습니다.';
+                message.textContent = '이 브라우저에 임시 저장했습니다. 모두에게 공개하려면 공유용 JSON을 내보내 GitHub에 올려주세요.';
             } else {
                 message.textContent = '저장하지 못했습니다. 브라우저 저장 공간을 확인해 주세요.';
             }
         });
 
-        // 이후 타이머/음악 기능을 수정해도 패치노트 데이터는 그대로 보존합니다.
-        window.addEventListener('DOMContentLoaded', () => {
+        function showPatchNoteAtStartupOnce() {
+            if (!PATCH_NOTES.length) return;
+            try {
+                if (localStorage.getItem(PATCH_NOTES_STORAGE_KEY) === getLocalDateStamp()) return;
+            } catch (error) {
+                console.warn('패치노트 표시 여부를 확인하지 못했습니다.', error);
+            }
+            openPatchNotes(false);
+        }
+
+        // 이후 타이머/음악 기능을 수정해도 기존 패치노트 내용과 구조는 유지합니다.
+        window.addEventListener('DOMContentLoaded', async () => {
             loadCurrentAppVersion();
-            loadSavedPatchNotes();
+            await loadSavedPatchNotes();
             const loadingScreen = document.getElementById('app-loading-screen');
             window.setTimeout(() => {
                 if (loadingScreen) loadingScreen.classList.add('is-hidden');
